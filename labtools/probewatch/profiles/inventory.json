@@ -1,0 +1,13 @@
+{
+  "_comment": "Locate injected code in a process that hosts it. Observation only: no verdict is ever substituted. Use on a host process before trying to hook a payload resident inside it, since you cannot instrument the injected module until you know which mappings are it.",
+  "mode": "observe",
+  "classes": {
+    "integrity": "off",
+    "attestation": "off",
+    "root": "off",
+    "emulator": "off",
+    "debug": "off",
+    "foreign": "observe"
+  },
+  "identity": {}
+}

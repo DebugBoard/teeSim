@@ -40,7 +40,7 @@ def _need_frida():
 HERE = os.path.dirname(os.path.abspath(__file__))
 AGENT_DIR = os.path.join(HERE, "agent")
 
-CLASSES = ("integrity", "attestation", "root", "emulator", "debug")
+CLASSES = ("integrity", "attestation", "root", "emulator", "debug", "foreign")
 
 # ---------------------------------------------------------------- bundling
 
@@ -124,6 +124,7 @@ def bundle(config):
 # ---------------------------------------------------------------- output
 
 CLASS_COLOR = {
+    "foreign": "\033[92m",
     "integrity": "\033[95m",
     "attestation": "\033[96m",
     "root": "\033[93m",
@@ -261,6 +262,14 @@ def build_config(args):
             sys.exit("class %s: expected observe|spoof|off, got %r" % (name, value))
         cfg["classes"][name] = value
 
+    if args.inventory:
+        # Observation of provenance only: silence the probe classes so the
+        # output is just the code inventory.
+        for name in CLASSES:
+            cfg["classes"][name] = "off"
+        cfg["classes"]["foreign"] = "observe"
+        cfg["mode"] = "observe"
+
     cfg["stacks"] = not args.no_stacks
     cfg["stackDepth"] = args.stack_depth
     return cfg
@@ -298,6 +307,9 @@ def main():
     ap.add_argument("--out", help="append JSONL events to this file")
     ap.add_argument("--no-stacks", action="store_true", help="skip stack capture (faster)")
     ap.add_argument("--stack-depth", type=int, default=12, help="frames to keep (default 12)")
+    ap.add_argument("--inventory", action="store_true",
+                    help="locate foreign code in the target only; disables every "
+                         "other class. Use on a process hosting injected code.")
     ap.add_argument("--no-color", action="store_true")
     ap.add_argument("--duration", type=int, metavar="SECONDS",
                     help="detach automatically after this long")

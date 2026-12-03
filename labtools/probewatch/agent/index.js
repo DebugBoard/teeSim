@@ -20,6 +20,7 @@ const JAVA_HOOKS = [
   ['root', require('./hooks/root')],
   ['emulator', require('./hooks/emulator')],
   ['debug', require('./hooks/debug')],
+  ['foreign', require('./hooks/foreign')],
 ];
 
 const NATIVE_HOOKS = [

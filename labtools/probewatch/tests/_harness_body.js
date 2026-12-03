@@ -43,7 +43,15 @@ global.Memory = { alloc: () => ptr(0x2000), allocUtf8String: () => ptr(0x2000) }
 global.Thread = { backtrace: () => [] };
 global.Backtracer = { ACCURATE: 1 };
 global.DebugSymbol = { fromAddress: (a) => String(a) };
-global.Process = { enumerateModules: () => [] };
+global.Process = {
+  enumerateModules: () => ([
+    { path: '/system/lib64/libc.so', name: 'libc.so', base: ptr(0x1000), size: 4096 },
+    { path: '/data/local/tmp/injected.so', name: 'injected.so', base: ptr(0x9000), size: 8192 },
+  ]),
+  enumerateRanges: (prot) => (prot === 'rwx'
+    ? [{ base: ptr(0xdead0000), size: 4096, protection: 'rwx', file: null }]
+    : [{ base: ptr(0xbeef0000), size: 8192, protection: 'r-x', file: null }]),
+};
 global.File = function () { throw new Error('no fs in harness'); };
 
 try {

@@ -10,5 +10,8 @@ echo
 echo "== unit: artifact matchers =="
 node tests/artifacts.test.js
 echo
+echo "== unit: provenance classifier =="
+node tests/foreign.test.js
+echo
 echo "== integration: bundle + install under stubbed Frida =="
 node tests/bundle.test.js

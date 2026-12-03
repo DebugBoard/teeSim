@@ -9,7 +9,7 @@
 
 'use strict';
 
-const CLASSES = ['integrity', 'attestation', 'root', 'emulator', 'debug'];
+const CLASSES = ['integrity', 'attestation', 'root', 'emulator', 'debug', 'foreign'];
 
 let mode = 'observe';            // observe | spoof
 let overrides = {};              // cls -> 'observe' | 'spoof'

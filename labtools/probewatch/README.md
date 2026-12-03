@@ -85,11 +85,33 @@ overhead on a chatty sample.
 | `root` | su/magisk/busybox artifacts via `java.io.File` and libc (`access`, `stat`, `open`, `fopen`), `Runtime.exec`, root-manager package queries, `Build.TAGS`, RootBeer | Yes |
 | `emulator` | `Build` identity fields, `SystemProperties`/`__system_property_get`, telephony identifiers, sensor enumeration | Yes |
 | `debug` | `Debug.isDebuggerConnected`, `PTRACE_TRACEME`, `/proc/self/status` TracerPid, `/proc/self/maps` instrumentation mappings | Yes |
+| `foreign` | Code provenance: modules, anonymous-executable and RWX ranges, `dlopen`, runtime dex loaders | Never — observation only |
 
 Each class takes `observe` (default), `spoof`, or `off` via `--class NAME=MODE`
 or a profile. Both a Java and a native layer are hooked for the `root` and
 `emulator` classes: a packed sample doing its checks in a `.so` never touches
 the Java APIs.
+
+## Locating injected code
+
+When a payload has been injected into a process it does not own, the first
+problem is not hooking it but finding it: you cannot instrument the injected
+module's anti-debug branch until you know which of several hundred mappings is
+actually it.
+
+```sh
+./probewatch.py -p <host.process> --attach --inventory
+```
+
+`--inventory` silences every other class and classifies the target's code by
+provenance — `platform` (`/system`, `/apex`, `/vendor`), `own` (the target's
+own APK, splits and native lib dir), and `foreign` (everything else). It also
+reports anonymous executable and RWX ranges, which have no legitimate reason to
+exist in a release process and are the usual shape of code that never touched a
+file, plus `dlopen` and runtime dex loads that arrive after attach.
+
+This class never substitutes a value. It answers "what is in here that should
+not be", which is the prerequisite for hooking the payload rather than its host.
 
 ## Output
 
@@ -120,6 +142,7 @@ first sighting — that is what tells you *where* in the sample the check lives.
 - `unwedge.json` — spoof `debug` alone, so the sample does not kill itself over
   Frida while its environment verdicts stay authentic. Usually the right second run.
 - `clean.json` — spoof everything, with a Pixel 8 identity.
+- `inventory.json` — code provenance only; what `--inventory` selects.
 
 Profile `identity` entries override individual `Build` fields and system
 properties, so you can match a lab device to a specific target fingerprint.
@@ -131,8 +154,9 @@ properties, so you can match a lab device to a specific target fingerprint.
 ```
 
 Runs offline — no device, no frida, no npm. Covers the ASN.1 `KeyDescription`
-decoder, the artifact matchers, and an integration check that builds each
-profile's bundle and installs every hook group under a stubbed Frida runtime.
+decoder, the artifact matchers, the provenance classifier, and an integration
+check that builds each profile's bundle and installs every hook group under a
+stubbed Frida runtime.
 
 ## Adding a probe
 
@@ -144,7 +168,11 @@ report through `report(cls, probe, detail, extra)`, and must respect
 
 ## Scope
 
-This is a lab instrument for samples you are analysing. Pointing it at an app
-whose integrity checks are protecting someone else — a payment or banking app,
-DRM — is not what it is for, and the server-side verification described above
-means it would not work there anyway.
+This is a lab instrument for samples you are analysing. That holds even when
+the sample is resident in a process it does not own: the target is the injected
+code, which `--inventory` exists to find, not the host's own integrity
+pipeline.
+
+Pointing it at an app whose integrity checks are protecting someone else — a
+payment or banking app, DRM — is not what it is for, and the server-side
+verification described above means it would not work there anyway.
