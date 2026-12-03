@@ -1,0 +1,9 @@
+{
+  "_comment": "Generic sample triage inside a host process. Answers probes only when they originate from code that does not belong to the host, so one configuration covers many samples without disabling the host's own checks. Static Build fields are reported but never rewritten under this scope, because a static field has no caller to attribute.",
+  "mode": "spoof",
+  "scope": "foreign",
+  "classes": {
+    "foreign": "observe"
+  },
+  "identity": {}
+}

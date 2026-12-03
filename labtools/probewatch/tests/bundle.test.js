@@ -41,7 +41,7 @@ function runUnderStub(bundleSrc, label) {
 }
 
 let fail = 0;
-['observe.json', 'clean.json', 'unwedge.json'].forEach((profile) => {
+['observe.json', 'clean.json', 'unwedge.json', 'inventory.json', 'triage.json'].forEach((profile) => {
   try {
     const src = buildBundle(profile);
     assert.ok(!src.includes('__PROBEWATCH_CONFIG__'), 'config not inlined');

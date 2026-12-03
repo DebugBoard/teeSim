@@ -15,7 +15,6 @@ const art = require('../lib/artifacts');
 const CLS = 'root';
 
 function hookFileProbes() {
-  const spoof = policy.answers(CLS);
   const File = Java.use('java.io.File');
 
   const guard = (name) => {
@@ -24,6 +23,7 @@ function hookFileProbes() {
         const path = this.getAbsolutePath();
         if (!art.isRootPath(path)) return this[name]();
         const original = this[name]();
+        const spoof = policy.answersJava(CLS);
         if (!spoof) {
           report(CLS, 'File.' + name, path, { original });
           return original;
@@ -42,6 +42,7 @@ function hookFileProbes() {
   try {
     File.listFiles.overload().implementation = function () {
       const out = this.listFiles();
+      const spoof = policy.answersJava(CLS);
       if (!spoof || out === null) return out;
       let hit = false;
       for (let i = 0; i < out.length; i++) {
@@ -61,11 +62,11 @@ function hookFileProbes() {
 }
 
 function hookExec() {
-  const spoof = policy.answers(CLS);
 
   try {
     const Runtime = Java.use('java.lang.Runtime');
     Runtime.exec.overload('java.lang.String').implementation = function (cmd) {
+      const spoof = policy.answersJava(CLS);
       if (art.isProbeCommand(cmd)) {
         report(CLS, 'Runtime.exec', String(cmd), { answered: spoof });
         if (spoof) {
@@ -79,6 +80,7 @@ function hookExec() {
     };
 
     Runtime.exec.overload('[Ljava.lang.String;').implementation = function (argv) {
+      const spoof = policy.answersJava(CLS);
       const joined = argv ? argv.join(' ') : '';
       const probe = argv && argv.length ? art.isProbeCommand(argv[0]) : false;
       report(CLS, 'Runtime.exec[]', joined, { answered: spoof && probe });
@@ -101,7 +103,6 @@ function hookExec() {
 }
 
 function hookPackageQueries() {
-  const spoof = policy.answers(CLS);
 
   try {
     const PM = Java.use('android.app.ApplicationPackageManager');
@@ -109,6 +110,7 @@ function hookPackageQueries() {
 
     PM.getPackageInfo.overload('java.lang.String', 'int').implementation = function (pkg, flags) {
       if (!art.isRootPackage(pkg)) return this.getPackageInfo(pkg, flags);
+      const spoof = policy.answersJava(CLS);
       if (!spoof) {
         let found = true;
         try { this.getPackageInfo(pkg, flags); } catch (_) { found = false; }
@@ -124,6 +126,7 @@ function hookPackageQueries() {
 
     PM.getInstalledPackages.overload('int').implementation = function (flags) {
       const list = this.getInstalledPackages(flags);
+      const spoof = policy.answersJava(CLS);
       if (!spoof) {
         report(CLS, 'PackageManager.getInstalledPackages', 'flags=' + flags,
                { original: 'len=' + list.size() });
@@ -146,8 +149,14 @@ function hookPackageQueries() {
   } catch (_) {}
 }
 
+/*
+ * Build.TAGS is a static field, not a call, so there is no caller to attribute
+ * it to. Under scope 'foreign' it is therefore reported but never rewritten:
+ * changing it would affect every consumer in the process, which is exactly the
+ * blunt behaviour caller scoping exists to avoid.
+ */
 function hookBuildTags() {
-  const spoof = policy.answers(CLS);
+  const spoof = policy.answers(CLS) && policy.scopeName() === 'any';
   try {
     const Build = Java.use('android.os.Build');
     const tags = Build.TAGS.value;
@@ -166,7 +175,6 @@ function hookBuildTags() {
 
 /* RootBeer is common enough in packed samples to be worth naming directly. */
 function hookRootBeer() {
-  const spoof = policy.answers(CLS);
   let RB;
   try { RB = Java.use('com.scottyab.rootbeer.RootBeer'); } catch (_) { return; }
 
@@ -178,6 +186,7 @@ function hookRootBeer() {
         if (String(o.returnType.className) !== 'boolean') return;
         o.implementation = function () {
           const original = o.apply(this, arguments);
+          const spoof = policy.answersJava(CLS);
           if (!spoof) {
             report(CLS, 'RootBeer.' + m, 'called', { original });
             return original;

@@ -13,5 +13,8 @@ echo
 echo "== unit: provenance classifier =="
 node tests/foreign.test.js
 echo
+echo "== unit: caller scoping =="
+node tests/scope.test.js
+echo
 echo "== integration: bundle + install under stubbed Frida =="
 node tests/bundle.test.js

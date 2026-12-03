@@ -25,13 +25,11 @@
 
 const { report, note } = require('../lib/report');
 const policy = require('../lib/policy');
+const prov = require('../lib/provenance');
 
 const CLS = 'foreign';
 
-const PLATFORM_PREFIXES = ['/system/', '/apex/', '/vendor/', '/product/', '/system_ext/', '/odm/'];
 const LOADER_SUSPECT_DIRS = ['/data/local/tmp', '/sdcard', '/storage', '/data/media', '/cache'];
-
-let ownPrefixes = [];
 
 function learnOwnPaths() {
   const prefixes = [];
@@ -55,19 +53,7 @@ function learnOwnPaths() {
   return prefixes;
 }
 
-function classify(path) {
-  if (!path || path.charAt(0) !== '/') return 'anonymous';
-  for (let i = 0; i < PLATFORM_PREFIXES.length; i++) {
-    if (path.indexOf(PLATFORM_PREFIXES[i]) === 0) return 'platform';
-  }
-  for (let i = 0; i < ownPrefixes.length; i++) {
-    // Compare against the containing directory so sibling files in the APK
-    // directory (split APKs, extracted .so) are still "own".
-    const base = ownPrefixes[i].replace(/\/[^/]*$/, '');
-    if (base && path.indexOf(base) === 0) return 'own';
-  }
-  return 'foreign';
-}
+const classify = prov.classify;
 
 /* Snapshot of everything executable already mapped when we attached. */
 function inventoryModules() {
@@ -181,12 +167,14 @@ function hookDexLoaders() {
 
 function install() {
   if (!policy.enabled(CLS)) return;
-  ownPrefixes = learnOwnPaths();
-  if (ownPrefixes.length) note('own code paths: ' + ownPrefixes.length + ' known');
+  const own = learnOwnPaths();
+  prov.setOwnPrefixes(own);
+  prov.rememberOwnLoader();
+  if (own.length) note('own code paths: ' + own.length + ' known');
   inventoryModules();
   inventoryAnonymousExec();
   hookNativeLoaders();
   hookDexLoaders();
 }
 
-module.exports = { install, classify, _setOwnPrefixes(p) { ownPrefixes = p; } };
+module.exports = { install, classify, _setOwnPrefixes: prov.setOwnPrefixes };

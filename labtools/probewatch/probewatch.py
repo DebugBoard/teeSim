@@ -178,6 +178,8 @@ class Sink:
             line += self._c("  was=%s" % ev["original"], DIM)
         if ev.get("replaced") is not None:
             line += self._c("  now=%s" % ev["replaced"], DIM)
+        if ev.get("origin"):
+            line += self._c("  from=%s" % ev["origin"], DIM)
         if mark:
             line += "  " + mark
         print(line)
@@ -252,6 +254,9 @@ def build_config(args):
 
     if args.spoof:
         cfg["mode"] = "spoof"
+    if args.scope:
+        cfg["scope"] = args.scope
+    cfg.setdefault("scope", "any")
     for item in args.cls or []:
         if "=" not in item:
             sys.exit("--class expects NAME=observe|spoof|off, got %r" % item)
@@ -307,6 +312,11 @@ def main():
     ap.add_argument("--out", help="append JSONL events to this file")
     ap.add_argument("--no-stacks", action="store_true", help="skip stack capture (faster)")
     ap.add_argument("--stack-depth", type=int, default=12, help="frames to keep (default 12)")
+    ap.add_argument("--scope", choices=("any", "foreign"), default=None,
+                    help="which callers get answered. 'any' (default) answers every "
+                         "caller; 'foreign' answers only probes originating from code "
+                         "that does not belong to the host process, leaving the host's "
+                         "own checks working. Use 'foreign' on a host like GMS.")
     ap.add_argument("--inventory", action="store_true",
                     help="locate foreign code in the target only; disables every "
                          "other class. Use on a process hosting injected code.")
@@ -350,8 +360,13 @@ def main():
     script.on("message", on_message)
     script.load()
 
-    print("probewatch: %s mode=%s classes=%s" % (
-        args.package, cfg["mode"], json.dumps(cfg["classes"]) if cfg["classes"] else "default"))
+    print("probewatch: %s mode=%s scope=%s classes=%s" % (
+        args.package, cfg["mode"], cfg.get("scope", "any"),
+        json.dumps(cfg["classes"]) if cfg["classes"] else "default"))
+    if cfg["mode"] == "spoof" and cfg.get("scope") == "any":
+        print("probewatch: scope=any answers every caller in the process, "
+              "including the host's own code. Use --scope foreign to answer "
+              "only injected code.")
 
     if pid is not None:
         device.resume(pid)

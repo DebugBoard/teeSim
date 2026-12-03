@@ -78,6 +78,7 @@ function report(cls, probe, detail, extra) {
     detail,
     count: 1,
     answered: e.answered === undefined ? false : e.answered,
+    origin: e.origin === undefined ? null : e.origin,
     original: e.original === undefined ? null : String(e.original),
     replaced: e.replaced === undefined ? null : String(e.replaced),
     stack: e.ctx ? nativeStack(e.ctx) : javaStack(),

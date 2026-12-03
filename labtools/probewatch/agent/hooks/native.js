@@ -12,6 +12,7 @@
 
 const { report, note, warn } = require('../lib/report');
 const policy = require('../lib/policy');
+const prov = require('../lib/provenance');
 const art = require('../lib/artifacts');
 
 const CLS = 'root';
@@ -97,7 +98,6 @@ function redirect(args, idx, path) {
 function hookPathProbe(name, pathArgIndex, failValue) {
   const addr = Module.findExportByName(null, name);
   if (addr === null) return;
-  const spoof = policy.answers(CLS);
 
   Interceptor.attach(addr, {
     onEnter(args) {
@@ -107,15 +107,21 @@ function hookPathProbe(name, pathArgIndex, failValue) {
       try { path = args[pathArgIndex].readUtf8String(); } catch (_) { return; }
       if (path === null) return;
 
+      // Decided per call, not per hook: with scope 'foreign' the same probe
+      // is answered for injected code and passed through for the host's.
+      this.spoof = policy.answersNative(CLS, this.returnAddress);
+      this.origin = prov.kindForAddress(this.returnAddress);
+
       if (art.isProcLeak(path)) {
         this.leak = path;
-        if (spoof) {
+        if (this.spoof) {
           const sub = redirect(args, pathArgIndex, path);
           report(CLS, name + '[proc]', path, {
-            answered: !!sub, original: path, replaced: sub || 'passthrough', ctx: this.context,
+            answered: !!sub, original: path, replaced: sub || 'passthrough',
+            origin: this.origin, ctx: this.context,
           });
         } else {
-          report(CLS, name + '[proc]', path, { ctx: this.context });
+          report(CLS, name + '[proc]', path, { origin: this.origin, ctx: this.context });
         }
         return;
       }
@@ -127,12 +133,13 @@ function hookPathProbe(name, pathArgIndex, failValue) {
     onLeave(retval) {
       if (!this.hit) return;
       const original = retval.toInt32 ? retval.toInt32() : String(retval);
-      if (!spoof) {
-        report(CLS, name, this.path, { original, ctx: this.context });
+      if (!this.spoof) {
+        report(CLS, name, this.path, { original, origin: this.origin, ctx: this.context });
         return;
       }
       report(CLS, name, this.path, {
-        answered: true, original, replaced: failValue, ctx: this.context,
+        answered: true, original, replaced: failValue,
+        origin: this.origin, ctx: this.context,
       });
       retval.replace(ptr(failValue));
     },
@@ -143,13 +150,14 @@ function hookPathProbe(name, pathArgIndex, failValue) {
 function hookPropertyGet() {
   const addr = Module.findExportByName(null, '__system_property_get');
   if (addr === null) return;
-  const spoof = policy.answers('emulator');
   if (!policy.enabled('emulator')) return;
 
   Interceptor.attach(addr, {
     onEnter(args) {
       this.key = null;
       this.out = args[1];
+      this.spoof = policy.answersNative('emulator', this.returnAddress);
+      this.origin = prov.kindForAddress(this.returnAddress);
       try { this.key = args[0].readUtf8String(); } catch (_) {}
     },
     onLeave() {
@@ -157,21 +165,19 @@ function hookPropertyGet() {
       if (art.EMULATOR_PROPS.indexOf(this.key) === -1) return;
       let value = null;
       try { value = this.out.readUtf8String(); } catch (_) {}
-      if (!spoof) {
-        report('emulator', '__system_property_get', this.key, { original: value, ctx: this.context });
-        return;
-      }
       const clean = { 'ro.kernel.qemu': '0', 'ro.boot.qemu': '0', 'ro.secure': '1',
                       'ro.debuggable': '0', 'ro.build.tags': 'release-keys' };
-      if (!Object.prototype.hasOwnProperty.call(clean, this.key)) {
-        report('emulator', '__system_property_get', this.key, { original: value, ctx: this.context });
+      if (!this.spoof || !Object.prototype.hasOwnProperty.call(clean, this.key)) {
+        report('emulator', '__system_property_get', this.key,
+               { original: value, origin: this.origin, ctx: this.context });
         return;
       }
       const replacement = policy.identityFor(this.key, clean[this.key]);
       try {
         this.out.writeUtf8String(replacement);
         report('emulator', '__system_property_get', this.key, {
-          answered: true, original: value, replaced: replacement, ctx: this.context,
+          answered: true, original: value, replaced: replacement,
+          origin: this.origin, ctx: this.context,
         });
       } catch (_) {}
     },

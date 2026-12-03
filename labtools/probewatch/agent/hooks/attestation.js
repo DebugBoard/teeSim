@@ -132,8 +132,6 @@ function hookKeyStoreChain() {
 }
 
 function hookChainValidation() {
-  const spoof = policy.answers(CLS);
-
   // A sample that validates the chain against a pinned Google root will throw
   // here. In spoof mode we swallow the exception; the throw itself is logged
   // either way, because it pinpoints the check that rejected the device.
@@ -148,6 +146,7 @@ function hookChainValidation() {
         report(CLS, 'CertPathValidator.validate', 'accepted');
         return r;
       } catch (e) {
+        const spoof = policy.answersJava(CLS);
         if (!spoof) {
           report(CLS, 'CertPathValidator.validate', 'rejected', { original: String(e.message) });
           throw e;

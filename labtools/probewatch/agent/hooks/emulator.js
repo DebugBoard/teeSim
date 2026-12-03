@@ -42,7 +42,8 @@ const CLEAN_PROPS = {
 };
 
 function hookBuildFields() {
-  const spoof = policy.answers(CLS);
+  // Static fields have no caller to attribute; see hookBuildTags in root.js.
+  const spoof = policy.answers(CLS) && policy.scopeName() === 'any';
   let Build;
   try { Build = Java.use('android.os.Build'); } catch (_) { return; }
 
@@ -70,7 +71,6 @@ function hookBuildFields() {
 }
 
 function hookSystemProperties() {
-  const spoof = policy.answers(CLS);
   try {
     const SP = Java.use('android.os.SystemProperties');
     SP.get.overload('java.lang.String').implementation = function (key) {
@@ -83,6 +83,7 @@ function hookSystemProperties() {
     };
 
     function decide(key, original) {
+      const spoof = policy.answersJava(CLS);
       const watched = art.EMULATOR_PROPS.indexOf(key) !== -1;
       const hit = art.emulatorHit(original);
       if (!watched && !hit) return original;

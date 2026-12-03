@@ -61,13 +61,12 @@ function cleanJws(nonce, pkg) {
 }
 
 function hookSafetyNet() {
-  const spoof = policy.answers(CLS);
-
   // The verdict arrives as a JWS string off the AttestationResponse.
   try {
     const Resp = Java.use('com.google.android.gms.safetynet.SafetyNetApi$AttestationResponse');
     Resp.getJwsResult.implementation = function () {
       const original = this.getJwsResult();
+      const spoof = policy.answersJava(CLS);
       if (!spoof) {
         report(CLS, 'SafetyNet.getJwsResult', 'read', { original: trunc(original) });
         return original;

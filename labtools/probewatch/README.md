@@ -88,9 +88,47 @@ overhead on a chatty sample.
 | `foreign` | Code provenance: modules, anonymous-executable and RWX ranges, `dlopen`, runtime dex loaders | Never — observation only |
 
 Each class takes `observe` (default), `spoof`, or `off` via `--class NAME=MODE`
-or a profile. Both a Java and a native layer are hooked for the `root` and
+or a profile, and `--scope` decides which callers a `spoof` applies to. Both a Java and a native layer are hooked for the `root` and
 `emulator` classes: a packed sample doing its checks in a `.so` never touches
 the Java APIs.
+
+## Triage without a disabler per sample
+
+The problem with a blunt interceptor is not that it is generic, it is that it
+answers *everyone*. Silencing a host's checks process-wide defangs them for the
+host's own code too, which is how a lab instrument turns into an integrity
+bypass.
+
+Those two properties come apart. Gate on **who is asking** rather than on which
+sample it is:
+
+```sh
+./probewatch.py -p <host.process> --attach --profile triage.json
+```
+
+`--scope foreign` (what `triage.json` selects) answers a probe only when it
+originated from code that does not belong to the host process, and passes the
+host's own checks straight through. Injected code is structurally
+distinguishable from its host whatever the sample is, so one configuration
+covers many samples with no per-sample work — and the host keeps working.
+
+Every probe is still reported whichever way it is decided, with an `origin`
+field, so a pass-through is visible in the output rather than silently dropped.
+
+Two limits worth knowing:
+
+- **Native attribution is reliable; Java attribution is best-effort.** Native
+  origin comes from the return address, which lands in a known mapping. Java
+  origin is inferred from the stack and the defining classloader, and a sample
+  that dispatches through a platform class or a JNI thunk can present a clean
+  stack. Read a `false` as "not proven foreign", not "proven host".
+- **Static fields cannot be scoped.** `Build.TAGS` and friends are fields, not
+  calls, so there is no caller to attribute. Under `--scope foreign` they are
+  reported but never rewritten, since changing one would affect every consumer
+  in the process.
+
+When attribution fails outright, the probe passes through unanswered. The
+default is to leave a call alone rather than answer it blind.
 
 ## Locating injected code
 
@@ -143,6 +181,8 @@ first sighting — that is what tells you *where* in the sample the check lives.
   Frida while its environment verdicts stay authentic. Usually the right second run.
 - `clean.json` — spoof everything, with a Pixel 8 identity.
 - `inventory.json` — code provenance only; what `--inventory` selects.
+- `triage.json` — spoof, but `--scope foreign`: answers injected code only.
+  The generic option for a host process such as GMS.
 
 Profile `identity` entries override individual `Build` fields and system
 properties, so you can match a lab device to a specific target fingerprint.
@@ -154,9 +194,9 @@ properties, so you can match a lab device to a specific target fingerprint.
 ```
 
 Runs offline — no device, no frida, no npm. Covers the ASN.1 `KeyDescription`
-decoder, the artifact matchers, the provenance classifier, and an integration
-check that builds each profile's bundle and installs every hook group under a
-stubbed Frida runtime.
+decoder, the artifact matchers, the provenance classifier, caller scoping, and
+an integration check that builds every profile's bundle and installs each hook
+group under a stubbed Frida runtime.
 
 ## Adding a probe
 
