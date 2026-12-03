@@ -1,0 +1,12 @@
+{
+  "_comment": "Minimum intervention: hide the instrumentation itself so the sample keeps running, but leave every environment verdict untouched so the recorded behaviour is still the sample's own.",
+  "mode": "observe",
+  "classes": {
+    "debug": "spoof",
+    "integrity": "observe",
+    "attestation": "observe",
+    "root": "observe",
+    "emulator": "observe"
+  },
+  "identity": {}
+}

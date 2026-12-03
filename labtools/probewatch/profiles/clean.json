@@ -1,0 +1,16 @@
+{
+  "mode": "spoof",
+  "classes": {},
+  "identity": {
+    "BRAND": "google",
+    "MANUFACTURER": "Google",
+    "MODEL": "Pixel 8",
+    "DEVICE": "shiba",
+    "PRODUCT": "shiba",
+    "HARDWARE": "shiba",
+    "BOARD": "shiba",
+    "FINGERPRINT": "google/shiba/shiba:14/AP2A.240905.003/12231197:user/release-keys",
+    "TAGS": "release-keys",
+    "TYPE": "user"
+  }
+}
